@@ -1,0 +1,52 @@
+name: Build Windows app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Download source archive
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/Lolik-bit8/ukraine-gnss-map/releases/download/v0.1.0/ukraine-gnss-map.zip" -OutFile source.zip
+          Expand-Archive source.zip -DestinationPath source
+          $project = Get-ChildItem source -Directory | Select-Object -First 1
+          "PROJECT_DIR=$($project.FullName)" >> $env:GITHUB_ENV
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r "$env:PROJECT_DIR/requirements.txt" pyinstaller
+          python "$env:PROJECT_DIR/scripts/download_leaflet.py"
+      - name: Build and check the Windows program
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          pyinstaller --noconfirm --clean --windowed --onedir --contents-directory "." --name UkraineGNSSMap --add-data "web;web" --collect-all PySide6 main.py
+          $exe = Join-Path $env:PROJECT_DIR "dist/UkraineGNSSMap/UkraineGNSSMap.exe"
+          if (-not (Test-Path $exe)) { throw "Executable was not created" }
+          & $exe --help
+          if ($LASTEXITCODE -ne 0) { throw "Executable smoke check failed" }
+          New-Item -ItemType Directory -Force "dist/UkraineGNSSMap/data" | Out-Null
+          @'
+          Put ukraine.mbtiles in this data folder for the offline map background.
+          Road routing also requires the local OSRM service described in README.md.
+          '@ | Set-Content -Encoding UTF8 "dist/UkraineGNSSMap/START-HERE.txt"
+          Copy-Item README.md "dist/UkraineGNSSMap/README.md"
+          Compress-Archive -Path "dist/UkraineGNSSMap/*" -DestinationPath "UkraineGNSSMap-Windows.zip" -Force
+      - name: Publish Windows release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.2.0
+          name: "Ukraine GNSS Map for Windows"
+          body: "Download UkraineGNSSMap-Windows.zip, extract it, then open UkraineGNSSMap.exe. Offline map and routing data are separate large downloads."
+          files: UkraineGNSSMap-Windows.zip
+          make_latest: true
