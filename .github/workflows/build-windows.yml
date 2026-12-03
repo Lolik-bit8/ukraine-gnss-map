@@ -15,8 +15,10 @@ jobs:
         run: |
           Invoke-WebRequest "https://github.com/Lolik-bit8/ukraine-gnss-map/releases/download/v0.1.0/ukraine-gnss-map.zip" -OutFile source.zip
           Expand-Archive source.zip -DestinationPath source
-          $project = Get-ChildItem source -Directory | Select-Object -First 1
-          "PROJECT_DIR=$($project.FullName)" >> $env:GITHUB_ENV
+          $main = Get-ChildItem source -Filter main.py -File -Recurse | Select-Object -First 1
+          if (-not $main) { throw "Could not find main.py in source archive" }
+          $project = $main.Directory.FullName
+          "PROJECT_DIR=$project" >> $env:GITHUB_ENV
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
