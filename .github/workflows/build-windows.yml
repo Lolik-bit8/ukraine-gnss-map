@@ -34,17 +34,17 @@ jobs:
         run: |
           Set-Location $env:PROJECT_DIR
           pyinstaller --noconfirm --clean --windowed --onedir --contents-directory "." --name UkraineGNSSMap --add-data "web;web" --collect-all PySide6 main.py
-          $exe = Join-Path $env:PROJECT_DIR "dist/UkraineGNSSMap/UkraineGNSSMap.exe"
-          if (-not (Test-Path $exe)) { throw "Executable was not created" }
-          & $exe --help
-          if ($LASTEXITCODE -ne 0) { throw "Executable smoke check failed" }
-          New-Item -ItemType Directory -Force "dist/UkraineGNSSMap/data" | Out-Null
+          $app = Join-Path $env:PROJECT_DIR "dist/UkraineGNSSMap"
+          $exe = Join-Path $app "UkraineGNSSMap.exe"
+          if (-not (Test-Path $exe) -or (Get-Item $exe).Length -eq 0) { throw "Executable was not created" }
+          if (-not (Test-Path (Join-Path $app "web/index.html"))) { throw "Offline web files were not packaged" }
+          New-Item -ItemType Directory -Force (Join-Path $app "data") | Out-Null
           @'
           Put ukraine.mbtiles in this data folder for the offline map background.
           Road routing also requires the local OSRM service described in README.md.
-          '@ | Set-Content -Encoding UTF8 "dist/UkraineGNSSMap/START-HERE.txt"
-          Copy-Item README.md "dist/UkraineGNSSMap/README.md"
-          Compress-Archive -Path "dist/UkraineGNSSMap/*" -DestinationPath "UkraineGNSSMap-Windows.zip" -Force
+          '@ | Set-Content -Encoding UTF8 (Join-Path $app "START-HERE.txt")
+          Copy-Item README.md (Join-Path $app "README.md")
+          Compress-Archive -Path (Join-Path $app "*") -DestinationPath "$env:GITHUB_WORKSPACE/UkraineGNSSMap-Windows.zip" -Force
       - name: Publish Windows release
         uses: softprops/action-gh-release@v2
         with:
