@@ -27,6 +27,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r "$env:PROJECT_DIR/requirements.txt" pyinstaller
+          $env:PYTHONIOENCODING = "utf-8"
           python "$env:PROJECT_DIR/scripts/download_leaflet.py"
       - name: Build and check the Windows program
         shell: pwsh
